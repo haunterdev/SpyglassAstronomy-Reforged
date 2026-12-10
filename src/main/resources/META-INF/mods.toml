@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="LGPL-3.0"
+[[mods]]
+modId="spyglass_astronomy_reforged"
+version="${version}"
+displayName="Spyglass Astronomy Reforged"
+authors="xy, Nettakrim (Spyglass Astronomy)"
+logoFile="icon.png"
+displayTest="IGNORE_ALL_VERSION"
+description='''
+A 1.20.1 port of Spyglass Astronomy by Nettakrim.
+Explore a procedurally generated solar system through the lens of a spyglass: draw and name constellations, name stars, track planets and comets, and share them in chat.
+'''
+[[dependencies.spyglass_astronomy_reforged]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.10,)"
+ordering="NONE"
+side="CLIENT"
+[[dependencies.spyglass_astronomy_reforged]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="CLIENT"

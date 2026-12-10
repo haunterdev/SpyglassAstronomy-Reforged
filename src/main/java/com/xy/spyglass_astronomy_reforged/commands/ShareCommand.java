@@ -1,0 +1,134 @@
+package com.xy.spyglass_astronomy_reforged.commands;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.xy.spyglass_astronomy_reforged.Constellation;
+import com.xy.spyglass_astronomy_reforged.OrbitingBody;
+import com.xy.spyglass_astronomy_reforged.SpaceDataManager;
+import com.xy.spyglass_astronomy_reforged.SpyglassAstronomyClient;
+import com.xy.spyglass_astronomy_reforged.Star;
+
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.MessageArgument;
+import net.minecraft.network.chat.Component;
+
+public class ShareCommand implements Command<CommandSourceStack> {
+    public static LiteralCommandNode<CommandSourceStack> getCommandNode() {
+        LiteralCommandNode<CommandSourceStack> shareNode = Commands
+            .literal("sga:share")
+            .executes(new ShareCommand())
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> constellationShareNode = Commands
+            .literal("constellation")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .suggests(SpyglassAstronomyCommands.constellations)
+                    .executes(ShareCommand::shareConstellation)
+            )
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> starShareNode = Commands
+            .literal("star")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .suggests(SpyglassAstronomyCommands.stars)
+                    .executes(ShareCommand::shareStar)
+            )
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> orbitingBodyShareNode = Commands
+            .literal("planet")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .suggests(SpyglassAstronomyCommands.orbitingBodies)
+                    .executes(ShareCommand::shareOrbitingBody)
+            )
+            .build();
+
+        shareNode.addChild(constellationShareNode);
+        shareNode.addChild(starShareNode);
+        shareNode.addChild(orbitingBodyShareNode);
+        return shareNode;
+    }
+
+	@Override
+	public int run(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        if (Constellation.selected != null) {
+            share(Constellation.selected);
+            return 1;
+        }
+        if (Star.selected != null) {
+            share(Star.selected);
+            return 1;
+        }
+        if (OrbitingBody.selected != null) {
+            share(OrbitingBody.selected);
+            return 1;
+        }
+        SpyglassAstronomyClient.say("commands.share.nothingselected");
+        return -1;
+	}
+
+    private static int shareConstellation(CommandContext<CommandSourceStack> context) {
+        Constellation constellation = SpyglassAstronomyCommands.getConstellation(context);
+        if (constellation == null) {
+            return -1;
+        }
+        share(constellation);
+        return 1;
+    }
+
+    private static int shareStar(CommandContext<CommandSourceStack> context) {
+        Star star = SpyglassAstronomyCommands.getStar(context);
+        if (star == null) {
+            return -1;
+        }
+        share(star);
+        return 1;
+    }
+
+    private static int shareOrbitingBody(CommandContext<CommandSourceStack> context) {
+        OrbitingBody orbitingBody = SpyglassAstronomyCommands.getOrbitingBody(context);
+        if (orbitingBody == null) {
+            return -1;
+        }
+        share(orbitingBody);
+        return 1;
+    }
+
+    private static void share(Constellation constellation) {
+        Component text = SpyglassAstronomyCommands.getClickHere(
+            "commands.share.constellation",
+            "sga:c_"+(SpaceDataManager.encodeConstellation(null, constellation).replace(" | ", "|"))+"|",
+            false,
+            constellation.name
+        );
+        SpyglassAstronomyClient.sayText(text);
+    }
+
+    private static void share(Star star) {
+        String starName = (star.isUnnamed() ? "Unnamed" : star.name);
+        Component text = SpyglassAstronomyCommands.getClickHere(
+            "commands.share.star",
+            "sga:s_"+starName+"|"+ star.index +"|",
+            false,
+            starName
+        );
+        SpyglassAstronomyClient.sayText(text);
+    }
+
+    private static void share(OrbitingBody orbitingBody) {
+        String orbitingBodyName = (orbitingBody.isUnnamed() ? "Unnamed" : orbitingBody.name);
+        Component text = SpyglassAstronomyCommands.getClickHere(
+            "commands.share."+(orbitingBody.isPlanet ?"planet" : "comet"),
+            "sga:p_"+orbitingBodyName+"|"+ SpyglassAstronomyClient.orbitingBodies.indexOf(orbitingBody) +"|",
+            false,
+            orbitingBodyName
+        );
+        SpyglassAstronomyClient.sayText(text);
+    }
+}

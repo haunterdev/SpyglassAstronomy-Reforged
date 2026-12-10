@@ -1,0 +1,357 @@
+package com.xy.spyglass_astronomy_reforged.commands;
+
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.MessageArgument;
+import net.minecraft.network.chat.Style;
+import org.joml.Vector3f;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.xy.spyglass_astronomy_reforged.Constellation;
+import com.xy.spyglass_astronomy_reforged.Orbit;
+import com.xy.spyglass_astronomy_reforged.OrbitingBody;
+import com.xy.spyglass_astronomy_reforged.SpyglassAstronomyClient;
+import com.xy.spyglass_astronomy_reforged.Star;
+import com.xy.spyglass_astronomy_reforged.Knowledge.Level;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import com.mojang.math.Axis;
+
+public class InfoCommand implements Command<CommandSourceStack> {
+
+    public static LiteralCommandNode<CommandSourceStack> getCommandNode() {
+        LiteralCommandNode<CommandSourceStack> infoNode = Commands
+            .literal("sga:info")
+            .executes(new InfoCommand())
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> constellationInfoNode = Commands
+            .literal("constellation")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .suggests(SpyglassAstronomyCommands.constellations)
+                    .executes(InfoCommand::getConstellationInfo)
+            )
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> starInfoNode = Commands
+            .literal("star")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .suggests(SpyglassAstronomyCommands.stars)
+                    .executes(InfoCommand::getStarInfo)
+            )
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> orbitingBodyInfoNode = Commands
+            .literal("planet")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .suggests(SpyglassAstronomyCommands.orbitingBodies)
+                    .executes(InfoCommand::getOrbitingBodyInfo)
+            )
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> earthInfoNode = Commands
+            .literal("thisworld")
+            .executes(InfoCommand::getEarthInfo)
+            .build();
+
+        LiteralCommandNode<CommandSourceStack> solarSystemInfoNode = Commands
+            .literal("solarsystem")
+            .executes(InfoCommand::getSolarSystemInfo)
+            .build();
+
+        infoNode.addChild(constellationInfoNode);
+        infoNode.addChild(starInfoNode);
+        infoNode.addChild(orbitingBodyInfoNode);
+        infoNode.addChild(earthInfoNode);
+        infoNode.addChild(solarSystemInfoNode);
+        return infoNode;
+    }
+
+	@Override
+	public int run(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        if (Constellation.selected != null) {
+            displayInfo(Constellation.selected);
+            return 1;
+        }
+        if (Star.selected != null) {
+            displayInfo(Star.selected);
+            return 1;
+        }
+        if (OrbitingBody.selected != null) {
+            displayInfo(OrbitingBody.selected);
+            return 1;
+        }
+        SpyglassAstronomyClient.say("commands.info.nothingselected");
+        return -1;
+	}
+
+    private static int getConstellationInfo(CommandContext<CommandSourceStack> context) {
+        Constellation constellation = SpyglassAstronomyCommands.getConstellation(context);
+        if (constellation == null) {
+            return -1;
+        }
+        displayInfo(constellation);
+        return 1;
+    }
+
+    private static int getStarInfo(CommandContext<CommandSourceStack> context) {
+        Star star = SpyglassAstronomyCommands.getStar(context);
+        if (star == null) {
+            return -1;
+        }
+        displayInfo(star);
+        return 1;
+    }
+
+    private static int getOrbitingBodyInfo(CommandContext<CommandSourceStack> context) {
+        OrbitingBody orbitingBody = SpyglassAstronomyCommands.getOrbitingBody(context);
+        if (orbitingBody == null) {
+            return -1;
+        }
+        displayInfo(orbitingBody);
+        return 1;
+    }
+
+    private static int getEarthInfo(CommandContext<CommandSourceStack> context) {
+        displayEarthInfo();
+        return 1;
+    }
+
+    private static int getSolarSystemInfo(CommandContext<CommandSourceStack> context) {
+        displaySolarSystemInfo();
+        return 1;
+    }
+
+    private static void displayInfo(Constellation constellation) {
+        int[] flags = new int[] {-1, -1};
+        MutableComponent text = Component.empty();
+        text.append(translate("constellation.name", constellation.name));
+
+        Vector3f position = constellation.getAveragePosition();
+        staticVisibilityInfo(text, position, flags);
+
+        text.append(SpyglassAstronomyClient.knowledge.getKnowledgeInstructions(flags));
+        text.setStyle(Style.EMPTY.withColor(SpyglassAstronomyClient.textColor));
+        SpyglassAstronomyClient.longSay(text);
+    }
+
+    private static void displayInfo(Star star) {
+        int[] flags = new int[] {-1, -1};
+        MutableComponent text = Component.empty();
+        text.append(translate("star.name", star.isUnnamed() ? "Unnamed" : star.name));
+
+        Vector3f position = star.getPositionAsVector3f();
+        staticVisibilityInfo(text, position, flags);
+
+        if (SpyglassAstronomyClient.knowledge.starKnowledgeAtleast(Level.MASTER, flags)) {
+            //most visible stars are within 1000 light years, the stars index is used to add a bit of randomness to the distance
+            float alpha = star.getAlpha();
+            int distance = (int)((1-alpha)*1000);
+            distance += star.index%100;
+            if (distance < 1) distance = 1;
+            text.append(translate("star.distance", Integer.toString(distance)));
+        }
+
+        text.append(SpyglassAstronomyClient.knowledge.getKnowledgeInstructions(flags));
+        text.setStyle(Style.EMPTY.withColor(SpyglassAstronomyClient.textColor));
+        SpyglassAstronomyClient.longSay(text);
+    }
+
+    private static void displayInfo(OrbitingBody orbitingBody) {
+        int[] flags = new int[] {-1, -1};
+        MutableComponent text = Component.empty();
+        text.append(translate("planet.name", orbitingBody.isUnnamed() ? "Unnamed" : orbitingBody.name));
+        text.append(translate("planet.type."+orbitingBody.type.toString().toLowerCase()));
+        orbitInfo(text, orbitingBody.orbit, flags);
+
+        text.append(SpyglassAstronomyClient.knowledge.getKnowledgeInstructions(flags));
+        text.setStyle(Style.EMPTY.withColor(SpyglassAstronomyClient.textColor));
+        SpyglassAstronomyClient.longSay(text);
+    }
+
+    private static void displayEarthInfo() {
+        int[] flags = new int[] {-1, -1};
+        MutableComponent text = Component.empty();
+        text.append(translate("thisworld.time", getMinecraftTime()));
+        text.append(translate("thisworld.moonphase")).append(translate("moonphase."+Integer.toString(SpyglassAstronomyClient.world.getMoonPhase(), SINGLE_SUCCESS)));
+        orbitInfo(text, SpyglassAstronomyClient.earthOrbit, flags);
+
+        text.append(SpyglassAstronomyClient.knowledge.getKnowledgeInstructions(flags));
+        text.setStyle(Style.EMPTY.withColor(SpyglassAstronomyClient.textColor));
+        SpyglassAstronomyClient.longSay(text);
+    }
+
+    private static void displaySolarSystemInfo() {
+        int[] flags = new int[] {-1, -1};
+        MutableComponent text = Component.empty();
+        text.append(translate("solarsystem.planets"));
+        int stage = 0;
+        for (OrbitingBody orbitingBody : SpyglassAstronomyClient.orbitingBodies) {
+            if (stage == 0 && orbitingBody.orbit.period > SpyglassAstronomyClient.earthOrbit.period) {
+                text.append(translate("solarsystem.thisworld"));
+                stage = 1;
+            }
+            if (stage == 1 && !orbitingBody.isPlanet) {
+                if (!SpyglassAstronomyClient.knowledge.orbitKnowledgeAtleast(Level.ADEPT, flags)) break;
+                text.append(translate("solarsystem.comets"));
+                stage = 2;
+            }
+            if (orbitingBody.isUnnamed()) {
+                text.append(translate("solarsystem.unknown"));
+            } else {
+                text.append(translate("solarsystem.named", orbitingBody.name));
+            }
+        }
+
+        if (SpyglassAstronomyClient.knowledge.orbitKnowledgeAtleast(Level.EXPERT, flags)) {
+            text.append(translate("solarsystem.time", Long.toString(SpyglassAstronomyClient.getDay()), Float.toString(Mth.floor(SpyglassAstronomyClient.getDayFraction()*100)/100f).replace("0.","")));
+        }
+
+        text.append(SpyglassAstronomyClient.knowledge.getKnowledgeInstructions(flags));
+        text.setStyle(Style.EMPTY.withColor(SpyglassAstronomyClient.textColor));
+        SpyglassAstronomyClient.longSay(text);
+    }
+
+    private static void staticVisibilityInfo(MutableComponent text, Vector3f position, int[] flags) {
+        Vector3f pos = new Vector3f(position);
+        pos.rotate(Axis.YP.rotationDegrees(45f));
+        pos.rotate(Axis.XP.rotationDegrees(SpyglassAstronomyClient.getStarAngle()));
+        pos.rotate(Axis.YP.rotationDegrees(-90.0f));
+
+        float yaw = (float)(Math.atan2(pos.x, pos.z)*-180d/Math.PI);
+        float angle = (float)(Math.atan2(Math.sqrt(pos.x * pos.x + pos.z * pos.z), pos.y)*180d/Math.PI)-90;
+        
+        text.append(translate("visibility.angle", prettyFloat(yaw), prettyFloat(angle)));
+
+        if (SpyglassAstronomyClient.knowledge.starKnowledgeAtleast(Level.ADEPT, flags)) {
+            pos = new Vector3f(position);
+            pos.rotate(Axis.YP.rotationDegrees(45f));
+            pos.rotate(Axis.XP.rotationDegrees(SpyglassAstronomyClient.starAngleMultiplier*(0.75f/SpyglassAstronomyClient.earthOrbit.period)));
+            pos.rotate(Axis.YP.rotationDegrees(-90.0f));
+            if (Mth.abs(pos.z) < 0.9f) {
+                //some of the values may be slightly innacurate (eg off by one) with fractional periods
+                float referenceYaw = (float)(Math.atan2(pos.x, pos.z)*-180d/Math.PI);
+                angle = (float)(Math.atan2(Math.sqrt(pos.x * pos.x + pos.z * pos.z), pos.y)*180d/Math.PI)-90;
+                if (referenceYaw < 0) angle = 180 - angle;
+                if (angle < 0) angle += 360;
+                float period = SpyglassAstronomyClient.earthOrbit.period;
+                angle = (period - Mth.floor((angle/360)*period+0.5f)) % period;
+                int nearestDay = (int)angle;
+                if (period == 8) {
+                    text.append(translate("visibility.time.moonphase")).append(translate("moonphase."+ nearestDay));
+                } else {
+                    int inDays = nearestDay - (int)Math.round(SpyglassAstronomyClient.getDay()%(double)period);
+                    if (inDays < 0) inDays += (int)period;
+                    text.append(translate("visibility.time.date", nearestDay, inDays));
+                }
+            } else {
+                text.append(translate("visibility.time.always"));
+            }
+        }
+    }
+
+    private static void orbitInfo(MutableComponent text, Orbit orbit, int[] flags) {
+        if (SpyglassAstronomyClient.knowledge.starKnowledgeAtleast(Level.NOVICE, flags)) {
+            text.append(translate("orbit.period", prettyFloat(orbit.period)));
+        }
+
+        boolean isEarth = orbit == SpyglassAstronomyClient.earthOrbit;
+
+        if (!isEarth) {
+            if (SpyglassAstronomyClient.knowledge.starKnowledgeAtleast(Level.ADEPT, flags)) {
+                float max = Math.max(orbit.period, SpyglassAstronomyClient.earthOrbit.period);
+                float min = Math.min(orbit.period, SpyglassAstronomyClient.earthOrbit.period);
+                // max/min is often 1 less iteration for getDenominator
+                double[] fraction = getFraction(max/min);
+
+                float resonance = ((float)fraction[1]*max)/(float)(fraction[0] - fraction[1]);
+                text.append(translate("orbit.resonance", prettyFloat(resonance)));
+            }
+        }
+
+        if ((isEarth && SpyglassAstronomyClient.knowledge.starKnowledgeAtleast(Level.ADEPT, flags)) || SpyglassAstronomyClient.knowledge.orbitKnowledgeAtleast(Level.EXPERT, flags)) {
+            text.append(translate("orbit.position",Integer.toString((int)(orbit.lastLocalTime*100))));
+        }
+        if (!isEarth) {
+            if (SpyglassAstronomyClient.knowledge.orbitKnowledgeAtleast(Level.EXPERT, flags)) {
+                Vector3f pos = orbit.getLastRotatedPosition();
+
+                Vector3f earthPos = SpyglassAstronomyClient.earthOrbit.getLastRotatedPosition();
+                pos.sub(earthPos);
+                float sqrDistance = SpyglassAstronomyClient.getSquaredDistance(pos.x, pos.y, pos.z);
+
+                text.append(translate("orbit.distance", prettyFloat(Mth.sqrt(sqrDistance)/SpyglassAstronomyClient.earthOrbit.semiMajorAxis)));
+
+                pos.normalize();
+                pos.rotate(Axis.ZP.rotationDegrees((SpyglassAstronomyClient.getPositionInOrbit(360f)*(1-1/SpyglassAstronomyClient.earthOrbit.period)+180)));
+
+                float yaw = (float)(Math.atan2(pos.x, pos.z)*-180d/Math.PI);
+                float angle = (float)(Math.atan2(Math.sqrt(pos.x * pos.x + pos.z * pos.z), pos.y)*180d/Math.PI)-90;
+
+                text.append(translate("orbit.angle", prettyFloat(yaw), prettyFloat(angle)));
+            }
+        }
+
+        if (SpyglassAstronomyClient.knowledge.orbitKnowledgeAtleast(Level.MASTER, flags)) {
+            text.append(translate("orbit.eccentricity", prettyFloat(orbit.eccentricity)));
+            text.append(translate("orbit.ascension", prettyFloat(orbit.ascension)));
+            text.append(translate("orbit.inclination", prettyFloat(orbit.inclination)));
+        }
+    }
+
+    static private double[] getFraction(double x){
+        double tolerance = 1.0E-6;
+        double h1=1; double h2=0;
+        double k1=0; double k2=1;
+        double b = x;
+        do {
+            double a = Math.floor(b);
+            double aux = h1; h1 = a*h1+h2; h2 = aux;
+            aux = k1; k1 = a*k1+k2; k2 = aux;
+            b = 1/(b-a);
+        } while (Math.abs(x-h1/k1) > x*tolerance);
+
+        return new double[] {h1,k1};
+    }
+
+    private static String prettyFloat(float f) {
+        if (f == Mth.floor(f)) {
+            return Integer.toString((int)f);
+        } else {
+            f = Math.round(f*100);
+            return Float.toString(f/100);
+        }        
+    }
+
+    //https://github.com/Iru21/TimeDisplay/blob/master/src/main/kotlin/me/iru/timedisplay/TimeUtils.kt
+    private static String getMinecraftTime() {
+        long timeDay = SpyglassAstronomyClient.world.getDayTime();
+        int dayTicks = (int)(timeDay % 24000);
+        int hour = (dayTicks / 1000 + 6) % 24;
+        int min = ((int)(dayTicks / 16.666666f)) % 60;
+        int sec = ((int)(dayTicks / 0.277777f)) % 60;
+        return formatTime(hour, min, sec);
+    }
+
+    private static String formatTime(int hour, int min, int sec) {
+        String time = Integer.toString(sec);
+        if (time.length() == 1) time = "0"+time;
+        time = min + ":" + time;
+        if (time.length() == 4) time ="0"+time;
+        time = hour + ":" + time;
+        if (time.length() == 7) time ="0"+time;
+        return time;   
+    }
+
+    private static Component translate(String key, Object... formatting) {
+        return Component.translatable(SpyglassAstronomyClient.MODID+".commands.info."+key, formatting);
+    }
+}

@@ -1,0 +1,122 @@
+package com.xy.spyglass_astronomy_reforged.commands;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.xy.spyglass_astronomy_reforged.Constellation;
+import com.xy.spyglass_astronomy_reforged.SpyglassAstronomyClient;
+import com.xy.spyglass_astronomy_reforged.Star;
+import com.xy.spyglass_astronomy_reforged.OrbitingBody;
+import com.xy.spyglass_astronomy_reforged.SpaceDataManager;
+
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.MessageArgument;
+
+public class NameCommand implements Command<CommandSourceStack> {
+    public static LiteralCommandNode<CommandSourceStack> getCommandNode() {
+        LiteralCommandNode<CommandSourceStack> nameNode = Commands
+            .literal("sga:name")
+            .then(
+                Commands.argument("name", MessageArgument.message())
+                    .executes(new NameCommand())
+            )
+            .build();
+
+        return nameNode;
+    }
+
+	@Override
+	public int run(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        String name = SpyglassAstronomyCommands.getMessageText(context);
+        name = name.replace("|", "");
+        name = name.replaceAll("^ +| +$|( )+", "$1"); //remove double spaces
+        if (Constellation.selected != null) {
+            name(Constellation.selected, name);
+            return 1;
+        }
+        if (Star.selected != null) {
+            name(Star.selected, name);
+            return 1;
+        }
+        if (OrbitingBody.selected != null) {
+            name(OrbitingBody.selected, name);
+            return 1;
+        }
+        SpyglassAstronomyClient.say("commands.name.nothingselected");
+        return -1;
+	}
+
+    public static int nameConstellation(CommandContext<CommandSourceStack> context) {
+        int index = IntegerArgumentType.getInteger(context, "index");
+        int size = SpyglassAstronomyClient.constellations.size();
+        if (index >= size) {
+            if (size == 0) {
+                SpyglassAstronomyClient.say("commands.name.constellation.fail.none");
+            } else {
+                SpyglassAstronomyClient.say("commands.name.constellation.fail", size);
+            }
+            return -1;
+        }
+        String name = SpyglassAstronomyCommands.getMessageText(context);
+        name(SpyglassAstronomyClient.constellations.get(index), name);
+        return 1;
+    }
+
+    public static int nameStar(CommandContext<CommandSourceStack> context) {
+        int index = IntegerArgumentType.getInteger(context, "index");
+        if (index >= SpyglassAstronomyClient.stars.size()) {
+            SpyglassAstronomyClient.say("commands.name.star.fail");
+            return -1;
+        }
+        String name = SpyglassAstronomyCommands.getMessageText(context);
+        name(SpyglassAstronomyClient.stars.get(index), name);
+        return 1;
+    }
+
+    public static int nameOrbitingBody(CommandContext<CommandSourceStack> context) {
+        int index = IntegerArgumentType.getInteger(context, "index");
+        if (index >= SpyglassAstronomyClient.orbitingBodies.size()) {
+            SpyglassAstronomyClient.say("commands.name.planet.fail");
+            return -1;
+        }
+        String name = SpyglassAstronomyCommands.getMessageText(context);
+        name(SpyglassAstronomyClient.orbitingBodies.get(index), name);
+        return 1;
+    }
+
+    private static void name(Constellation constellation, String name) {
+        if (constellation.isUnnamed()) {
+            SpyglassAstronomyClient.say("commands.name.constellation", name);
+        } else {
+            SpyglassAstronomyClient.say("commands.name.constellation.rename", constellation.name, name);
+        }
+        constellation.name = name;
+        constellation.select();
+        SpaceDataManager.makeChange();
+    }
+
+    private static void name(Star star, String name) {
+        if (star.isUnnamed()) {
+            SpyglassAstronomyClient.say("commands.name.star", name);
+        } else {
+            SpyglassAstronomyClient.say("commands.name.star.rename", star.name, name);
+        }
+        star.name = name;
+        star.select();
+        SpaceDataManager.makeChange();
+    }
+
+    private static void name(OrbitingBody orbitingBody, String name) {
+        if (orbitingBody.isUnnamed()) {
+            SpyglassAstronomyClient.say("commands.name."+(orbitingBody.isPlanet ? "planet" : "comet"), name);
+        } else {
+            SpyglassAstronomyClient.say("commands.name."+(orbitingBody.isPlanet ? "planet" : "comet")+".rename", orbitingBody.name, name);
+        }
+        orbitingBody.name = name;
+        orbitingBody.select();
+        SpaceDataManager.makeChange();
+    }
+}

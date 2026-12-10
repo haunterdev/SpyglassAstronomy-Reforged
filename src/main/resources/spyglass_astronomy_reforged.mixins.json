@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.xy.spyglass_astronomy_reforged.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "spyglass_astronomy_reforged.refmap.json",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "BiomeManagerAccessor",
+    "ChatComponentMixin",
+    "ClientLevelAccessor",
+    "ClientPacketListenerMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "LevelRendererMixin",
+    "MinecraftMixin",
+    "MouseHandlerMixin"
+  ]
+}
