@@ -135,5 +135,7 @@
   "spyglass_astronomy_reforged.prompt.planet": "%s",
   "spyglass_astronomy_reforged.prompt.comet": "%s",
   "spyglass_astronomy_reforged.say": "[Spyglass Astronomy] ",
-  "spyglass_astronomy_reforged.longsay": "- [Spyglass Astronomy] -"
+  "spyglass_astronomy_reforged.longsay": "- [Spyglass Astronomy] -",
+  "key.categories.spyglass_astronomy_reforged": "Spyglass Astronomy Reforged",
+  "key.spyglass_astronomy_reforged.cycle_mode": "Cycle Spyglass Mode"
 }

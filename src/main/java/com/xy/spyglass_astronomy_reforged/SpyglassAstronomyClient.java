@@ -1,9 +1,14 @@
 package com.xy.spyglass_astronomy_reforged;
 
 import com.xy.spyglass_astronomy_reforged.commands.admin_subcommands.StarCountCommand;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.item.Items;
@@ -13,6 +18,7 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.RandomSource;
 
 import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,6 +60,9 @@ public class SpyglassAstronomyClient {
 
     private static boolean lastToggle = false;
 
+    // Cycles the spyglass mode while scoped. Its own binding in Controls, middle mouse by default.
+    public static KeyMapping cycleModeKey;
+
     public static Orbit earthOrbit;
     public static ArrayList<OrbitingBody> orbitingBodies;
 
@@ -73,6 +82,12 @@ public class SpyglassAstronomyClient {
         client = Minecraft.getInstance();
 
         SpyglassAstronomyCommands.initialize();
+
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent event) -> {
+            cycleModeKey = new KeyMapping("key.spyglass_astronomy_reforged.cycle_mode", KeyConflictContext.IN_GAME,
+                    InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.spyglass_astronomy_reforged");
+            event.register(cycleModeKey);
+        });
 
         // DROPPED: ClientTickEvents.END_CLIENT_TICK.register(client -> update());
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
@@ -400,7 +415,8 @@ public class SpyglassAstronomyClient {
     public static void update() {
         if (!ready || client.player == null) return;
         boolean spyglassing = client.player.isScoping();
-        boolean toggle = client.options.keyPickItem.isDown();
+        // DROPPED: boolean toggle = client.options.keyPickItem.isDown();
+        boolean toggle = cycleModeKey != null && cycleModeKey.isDown();
 
         if (spyglassing && toggle && !lastToggle) {
             toggleEditMode();

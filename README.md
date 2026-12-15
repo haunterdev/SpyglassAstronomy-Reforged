@@ -11,8 +11,8 @@ This is a client side mod.
 
 ## How to use it
 
-- Look through a spyglass at night. The pick block button (middle click) cycles three modes while zoomed in:
-  plain, constellation (amethyst) and star (emerald). The scroll wheel zooms.
+- Look through a spyglass at night. The Cycle Spyglass Mode key (middle click by default) cycles three modes
+  while zoomed in: plain, constellation (amethyst) and star (emerald). The scroll wheel zooms.
 - Constellation mode: hold attack (left click) and drag between stars to draw lines, or click a constellation
   to select it.
 - Star mode: click a star, planet or comet to select it.
@@ -57,3 +57,5 @@ LGPL-3.0, the license of Spyglass Astronomy by Nettakrim
 Compared with Spyglass Astronomy 1.0.15 for Minecraft 1.20.1:
 
 - Runs on Forge, with no Fabric API needed.
+- The spyglass mode switch is its own key binding, Cycle Spyglass Mode under Spyglass Astronomy Reforged in
+  Controls; the original reads the pick block key.
